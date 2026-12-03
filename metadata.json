@@ -1,0 +1,6 @@
+{
+  "name": "JN JIBON AHMED - Metadata Generator",
+  "description": "AI microstock metadata generator with live top-downloaded platform trend analysis for AdobeStock, Shutterstock, Vecteezy, Depositphotos, 123RF, Dreamstime, Magnific, and 80/20 Image-to-Prompt studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

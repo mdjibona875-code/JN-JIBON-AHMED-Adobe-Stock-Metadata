@@ -1,0 +1,526 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 254;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isSuperAdmin() {
+      return isVerified()
+        && request.auth.token.email.lower() == 'alaminahmed192ll@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function allowedInitialCredits(val) {
+      return (
+        exists(/databases/$(database)/documents/site_settings/global)
+          ? val == get(/databases/$(database)/documents/site_settings/global).data.defaultFreeCredits
+          : val == 20
+      );
+    }
+
+    function isApprovalRequiredGlobally() {
+      return exists(/databases/$(database)/documents/site_settings/global)
+        && 'approvalRequired' in get(/databases/$(database)/documents/site_settings/global).data
+        ? get(/databases/$(database)/documents/site_settings/global).data.approvalRequired
+        : true;
+    }
+
+    // --- Validation Blueprints (Synched with firebase-blueprint.json) ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'role',
+          'blocked',
+          'credits',
+          'totalGenerated',
+          'lastLoginAt',
+          'lastActiveAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'role',
+          'approved',
+          'blocked',
+          'pinned',
+          'credits',
+          'totalGenerated',
+          'planName',
+          'validityDays',
+          'validityLabel',
+          'validityExpiresAt',
+          'authProvider',
+          'lastQuerySummary',
+          'lastLoginAt',
+          'lastActiveAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 1000
+        && data.role in ['user', 'admin']
+        && (!('approved' in data) || data.approved is bool)
+        && data.blocked is bool
+        && (!('pinned' in data) || data.pinned is bool)
+        && data.credits is number && data.credits >= 0 && data.credits <= 10000000
+        && data.totalGenerated is number && data.totalGenerated >= 0 && data.totalGenerated <= 10000000
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 60))
+        && (!('validityDays' in data) || (data.validityDays is number && data.validityDays >= 0 && data.validityDays <= 36500))
+        && (!('validityLabel' in data) || (data.validityLabel is string && data.validityLabel.size() <= 60))
+        && (!('validityExpiresAt' in data) || data.validityExpiresAt == null || data.validityExpiresAt is timestamp)
+        && (!('authProvider' in data) || (data.authProvider is string && data.authProvider.size() <= 40))
+        && (!('lastQuerySummary' in data) || (data.lastQuerySummary is string && data.lastQuerySummary.size() <= 240))
+        && data.lastLoginAt is timestamp
+        && data.lastActiveAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedBy is string && data.grantedBy.size() >= 3 && data.grantedBy.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll([
+          'userId',
+          'userEmail',
+          'userName',
+          'method',
+          'planId',
+          'planName',
+          'amount',
+          'currency',
+          'credits',
+          'validityDays',
+          'validityLabel',
+          'senderPhone',
+          'trxId',
+          'status',
+          'reviewedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'userEmail',
+          'userName',
+          'method',
+          'planId',
+          'planName',
+          'amount',
+          'currency',
+          'credits',
+          'validityDays',
+          'validityLabel',
+          'senderPhone',
+          'trxId',
+          'status',
+          'reviewedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && data.userName is string && data.userName.size() <= 120
+        && data.method in ['bKash', 'Nagad']
+        && data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 40
+        && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 80
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12
+        && data.credits is number && data.credits >= 0 && data.credits <= 10000000
+        && data.validityDays is number && data.validityDays >= 0 && data.validityDays <= 36500
+        && data.validityLabel is string && data.validityLabel.size() >= 1 && data.validityLabel.size() <= 60
+        && data.senderPhone is string && data.senderPhone.size() >= 6 && data.senderPhone.size() <= 30
+        && data.trxId is string && data.trxId.size() >= 3 && data.trxId.size() <= 80
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.reviewedBy is string && data.reviewedBy.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'userId',
+          'userEmail',
+          'mode',
+          'platform',
+          'filename',
+          'assetKind',
+          'thumbnailDataUrl',
+          'title',
+          'keywordsPreview',
+          'keywordsCount',
+          'category',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'userEmail',
+          'action',
+          'mode',
+          'platform',
+          'filename',
+          'assetKind',
+          'thumbnailDataUrl',
+          'title',
+          'keywordsPreview',
+          'keywordsCount',
+          'category',
+          'creditsUsed',
+          'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && (!('action' in data) || (data.action is string && data.action.size() >= 1 && data.action.size() <= 60))
+        && data.mode in ['metadata', 'prompt', 'auth']
+        && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40
+        && data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 260
+        && data.assetKind in ['image', 'vector', 'video']
+        && data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 80000
+        && data.title is string && data.title.size() <= 400
+        && data.keywordsPreview is string && data.keywordsPreview.size() <= 1500
+        && data.keywordsCount is number && data.keywordsCount >= 0 && data.keywordsCount <= 100
+        && data.category is string && data.category.size() <= 120
+        && (!('creditsUsed' in data) || (data.creditsUsed is number && data.creditsUsed >= 0 && data.creditsUsed <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'brandName',
+          'siteIconUrl',
+          'loginHeading',
+          'loginSubtitle',
+          'welcomeBonusText',
+          'defaultFreeCredits',
+          'dropzoneTitle',
+          'dropzonePrivacyText',
+          'dropzoneFooterText',
+          'whatsappNumber',
+          'whatsappLabel',
+          'announcementText',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName',
+          'brandPart1',
+          'brandPart2',
+          'browserTabTitle',
+          'headerBadgeText',
+          'siteIconUrl',
+          'loginHeading',
+          'loginSubtitle',
+          'welcomeBonusText',
+          'defaultFreeCredits',
+          'defaultValidityDays',
+          'approvalRequired',
+          'subscriptionsEnabled',
+          'dropzoneTitle',
+          'dropzonePrivacyText',
+          'dropzoneFooterText',
+          'whatsappNumber',
+          'whatsappLabel',
+          'whatsappUrl',
+          'whatsappCustomMessage',
+          'facebookLabel',
+          'facebookUrl',
+          'plansButtonName',
+          'bkashNumber',
+          'nagadNumber',
+          'paymentInstructionNote',
+          'plansModalHeading',
+          'plansModalSubtitle',
+          'plans',
+          'announcementText',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80
+        && (!('brandPart1' in data) || (data.brandPart1 is string && data.brandPart1.size() <= 40))
+        && (!('brandPart2' in data) || (data.brandPart2 is string && data.brandPart2.size() <= 40))
+        && (!('browserTabTitle' in data) || (data.browserTabTitle is string && data.browserTabTitle.size() <= 120))
+        && (!('headerBadgeText' in data) || (data.headerBadgeText is string && data.headerBadgeText.size() <= 40))
+        && data.siteIconUrl is string && data.siteIconUrl.size() <= 100000
+        && data.loginHeading is string && data.loginHeading.size() >= 1 && data.loginHeading.size() <= 120
+        && data.loginSubtitle is string && data.loginSubtitle.size() <= 220
+        && data.welcomeBonusText is string && data.welcomeBonusText.size() <= 200
+        && data.defaultFreeCredits is number && data.defaultFreeCredits >= 0 && data.defaultFreeCredits <= 100000
+        && (!('defaultValidityDays' in data) || (data.defaultValidityDays is number && data.defaultValidityDays >= 0 && data.defaultValidityDays <= 36500))
+        && (!('approvalRequired' in data) || data.approvalRequired is bool)
+        && (!('subscriptionsEnabled' in data) || data.subscriptionsEnabled is bool)
+        && data.dropzoneTitle is string && data.dropzoneTitle.size() >= 1 && data.dropzoneTitle.size() <= 80
+        && data.dropzonePrivacyText is string && data.dropzonePrivacyText.size() <= 300
+        && data.dropzoneFooterText is string && data.dropzoneFooterText.size() <= 160
+        && data.whatsappNumber is string && data.whatsappNumber.size() <= 40
+        && data.whatsappLabel is string && data.whatsappLabel.size() <= 60
+        && (!('whatsappUrl' in data) || (data.whatsappUrl is string && data.whatsappUrl.size() <= 300))
+        && (!('whatsappCustomMessage' in data) || (data.whatsappCustomMessage is string && data.whatsappCustomMessage.size() <= 600))
+        && (!('facebookLabel' in data) || (data.facebookLabel is string && data.facebookLabel.size() <= 60))
+        && (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 300))
+        && (!('plansButtonName' in data) || (data.plansButtonName is string && data.plansButtonName.size() <= 40))
+        && (!('bkashNumber' in data) || (data.bkashNumber is string && data.bkashNumber.size() <= 40))
+        && (!('nagadNumber' in data) || (data.nagadNumber is string && data.nagadNumber.size() <= 40))
+        && (!('paymentInstructionNote' in data) || (data.paymentInstructionNote is string && data.paymentInstructionNote.size() <= 240))
+        && (!('plansModalHeading' in data) || (data.plansModalHeading is string && data.plansModalHeading.size() <= 100))
+        && (!('plansModalSubtitle' in data) || (data.plansModalSubtitle is string && data.plansModalSubtitle.size() <= 220))
+        && (!('plans' in data) || (data.plans is list && data.plans.size() <= 6 && (data.plans.size() == 0 || data.plans[0] is map)))
+        && data.announcementText is string && data.announcementText.size() <= 300
+        && data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().blocked == false
+        && incoming().totalGenerated == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && incoming().lastActiveAt == request.time
+        && (
+          (
+            isSuperAdmin()
+            && incoming().role == 'admin'
+            && (!('approved' in incoming()) || incoming().approved == true)
+            && incoming().credits <= 10000000
+          ) ||
+          (
+            incoming().role == 'user'
+            && (!('pinned' in incoming()) || incoming().pinned == false)
+            && (!('approved' in incoming()) || incoming().approved == !isApprovalRequiredGlobally())
+            && allowedInitialCredits(incoming().credits)
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Admin full management (super admin stays protected)
+          (
+            isAdmin()
+            && (
+              existing().email.lower() != 'alaminahmed192ll@gmail.com'
+              || (
+                incoming().role == 'admin'
+                && incoming().blocked == false
+                && (!('approved' in incoming()) || incoming().approved == true)
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'photoURL',
+              'role',
+              'approved',
+              'blocked',
+              'pinned',
+              'credits',
+              'totalGenerated',
+              'planName',
+              'validityDays',
+              'validityLabel',
+              'validityExpiresAt',
+              'authProvider',
+              'lastQuerySummary',
+              'lastLoginAt',
+              'lastActiveAt',
+              'updatedAt'
+            ])
+          ) ||
+          // Action 2: Owner heartbeat / profile / credit deduction (strictly non-escalating)
+          (
+            isOwner(userId)
+            && existing().blocked == false
+            && incoming().role == existing().role
+            && incoming().blocked == existing().blocked
+            && incoming().credits <= existing().credits
+            && incoming().totalGenerated >= existing().totalGenerated
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'photoURL',
+              'credits',
+              'totalGenerated',
+              'authProvider',
+              'lastQuerySummary',
+              'lastLoginAt',
+              'lastActiveAt',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin()
+        && isValidId(userId)
+        && existing().email.lower() != 'alaminahmed192ll@gmail.com';
+    }
+
+    // --- Collection: /admins/{adminUid} ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminUid
+        && incoming().grantedBy.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isAdmin()
+        && isValidId(adminUid)
+        && existing().email.lower() != 'alaminahmed192ll@gmail.com';
+    }
+
+    // --- Collection: /payment_requests/{requestId} ---
+    match /payment_requests/{requestId} {
+      allow get: if isValidId(requestId)
+        && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+
+      allow list: if isAdmin()
+        || (isVerified() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && isValidPaymentRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail.lower() == request.auth.token.email.lower()
+        && incoming().status == 'pending'
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blocked == false;
+
+      allow update: if isVerified()
+        && isValidId(requestId)
+        && isValidPaymentRequest(incoming())
+        && isAdmin()
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'reviewedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // --- Collection: /activity_logs/{logId} ---
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId)
+        && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+
+      allow list: if isAdmin()
+        || (isVerified() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blocked == false;
+
+      allow update: if false;
+
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // --- Collection: /site_settings/{settingId} ---
+    match /site_settings/{settingId} {
+      allow get: if settingId == 'global';
+      allow list: if false;
+
+      allow create: if isVerified()
+        && settingId == 'global'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy.lower() == request.auth.token.email.lower()
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && settingId == 'global'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedBy.lower() == request.auth.token.email.lower()
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,404 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, approval status, role, credit balance, validity expiry, pin status, and activity timestamps.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "credits": {
+          "type": "number"
+        },
+        "totalGenerated": {
+          "type": "number"
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "validityDays": {
+          "type": "number"
+        },
+        "validityLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "validityExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authProvider": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "lastQuerySummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "role",
+        "blocked",
+        "credits",
+        "totalGenerated",
+        "lastLoginAt",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Master RBAC allowlist document granting admin privileges to a specific UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "User-submitted bKash or Nagad payment request awaiting admin verification.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "method": {
+          "type": "string",
+          "enum": ["bKash", "Nagad"]
+        },
+        "planId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "credits": {
+          "type": "number"
+        },
+        "validityDays": {
+          "type": "number"
+        },
+        "validityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "senderPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "trxId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "userName",
+        "method",
+        "planId",
+        "planName",
+        "amount",
+        "currency",
+        "credits",
+        "validityDays",
+        "validityLabel",
+        "senderPhone",
+        "trxId",
+        "status",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit record of sign-ins, metadata generations, and prompt runs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["metadata", "prompt", "auth"]
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "assetKind": {
+          "type": "string",
+          "enum": ["image", "vector", "video"]
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80000
+        },
+        "title": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "keywordsPreview": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500
+        },
+        "keywordsCount": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "creditsUsed": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "userEmail",
+        "mode",
+        "platform",
+        "filename",
+        "assetKind",
+        "thumbnailDataUrl",
+        "title",
+        "keywordsPreview",
+        "keywordsCount",
+        "category",
+        "createdAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site branding, icon, login screen copy, approval toggle, bKash/Nagad numbers, social URLs, and subscription plans editable by admins.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "brandPart1": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "brandPart2": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "browserTabTitle": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "headerBadgeText": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "siteIconUrl": { "type": "string", "minLength": 0, "maxLength": 100000 },
+        "loginHeading": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "loginSubtitle": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "welcomeBonusText": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "defaultFreeCredits": { "type": "number" },
+        "defaultValidityDays": { "type": "number" },
+        "approvalRequired": { "type": "boolean" },
+        "subscriptionsEnabled": { "type": "boolean" },
+        "dropzoneTitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "dropzonePrivacyText": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "dropzoneFooterText": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "whatsappNumber": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "whatsappLabel": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "whatsappUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "whatsappCustomMessage": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "facebookLabel": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "facebookUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "plansButtonName": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "bkashNumber": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "nagadNumber": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "paymentInstructionNote": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "plansModalHeading": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "plansModalSubtitle": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "plans": { "type": "array" },
+        "announcementText": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "updatedBy": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "siteIconUrl",
+        "loginHeading",
+        "loginSubtitle",
+        "welcomeBonusText",
+        "defaultFreeCredits",
+        "dropzoneTitle",
+        "dropzonePrivacyText",
+        "dropzoneFooterText",
+        "whatsappNumber",
+        "whatsappLabel",
+        "announcementText",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing PII, approval state, credits, validity expiry, pin status, and RBAC role."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted RBAC allowlist of promoted admin UIDs."
+    },
+    "/payment_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "bKash and Nagad payment submissions for admin verification."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Audit log of sign-ins and image metadata / prompt runs."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site configuration, bKash/Nagad numbers, plans, approval toggle, and branding (doc id 'global')."
+    }
+  }
+}
